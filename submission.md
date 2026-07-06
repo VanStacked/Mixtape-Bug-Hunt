@@ -76,4 +76,4 @@ There is no separate "ratings service" — rating logic and notification logic b
 
 ## Commit History
 
-*(Insert screenshot of `git log --oneline` here before final submission)*
+![git log --oneline showing 3 fix commits](git-log-screenshot.png)
