@@ -53,7 +53,7 @@ There is no separate "ratings service" — rating logic and notification logic b
 
 **How you reproduced it:** Called `get_playlist_songs()` in a Flask shell against a seeded playlist with a known number of songs. The function returned one fewer song than the playlist actually contained, always excluding the last song by position.
 
-**How you found the root cause:** Opened `services/playlist_service.py` and read `get_playlist_songs()` top to bottom. The function's docstring explicitly states it "returns all songs in the playlist," which contradicted the final line of the function.
+**How you found the root cause:** After AI flagged the `[:-1]` slice as suspicious, I opened `services/playlist_service.py` and read `get_playlist_songs()` top to bottom to confirm it myself. The function's docstring explicitly states it "returns all songs in the playlist," which contradicted the final line of the function.
 
 **The root cause:** The return statement was `[song.to_dict() for song in songs[:-1]]`. The `songs` list was already correctly built and ordered by position via the query above it — but the `[:-1]` slice dropped the last element before returning, so the final song in any playlist was silently excluded regardless of playlist length.
 
@@ -65,7 +65,7 @@ There is no separate "ratings service" — rating logic and notification logic b
 
 **How you reproduced it:** In a Flask shell, checked a song sharer's notifications (baseline), then called `rate_song()` as a different user on that sharer's song, then checked notifications again. The list was unchanged — no new notification was created despite the rating succeeding.
 
-**How you found the root cause:** Compared `add_to_playlist()` and `rate_song()` side by side in `services/notification_service.py`. `add_to_playlist()` calls `create_notification()` after committing, checking that the song's sharer isn't the same person who performed the action. `rate_song()` has the identical sharer/actor relationship available (via `song.shared_by` and `user_id`) but never calls `create_notification()` anywhere in the function.
+**How you found the root cause:** After AI pointed out that `add_to_playlist()` and `rate_song()` shared a similar sharer/actor relationship, I compared the two functions side by side in `services/notification_service.py` to confirm the comparison held up. `add_to_playlist()` calls `create_notification()` after committing, checking that the song's sharer isn't the same person who performed the action. `rate_song()` has the identical sharer/actor relationship available (via `song.shared_by` and `user_id`) but never calls `create_notification()` anywhere in the function.
 
 **The root cause:** `rate_song()` saves the `Rating` record and commits, but the function simply never generates a notification — there's no missing condition or typo, the notification-creation call was never written for this code path, unlike the matching pattern in `add_to_playlist()`.
 
