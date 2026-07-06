@@ -12,11 +12,10 @@ I used AI assistance throughout this project primarily for navigation and debugg
 ## Codebase Map
 
 **Main files and their roles:**
-
 - `app.py` — Flask app factory and database setup. Initializes the app and the SQLAlchemy `db` instance that all models and services import.
 - `models.py` — Defines all SQLAlchemy models: `User`, `Song`, `Playlist`, `Rating`, `ListeningEvent`, `Notification`, and `Tag`, plus three association tables (`friendships`, `song_tags`, `playlist_entries`). Notably, `playlist_entries` isn't a simple many-to-many join — it carries extra columns (`position`, `added_by`, `added_at`), which is what allows playlists to preserve song order and track who added each song.
 - `routes/` — One file per resource area (`songs.py`, `playlists.py`, `users.py`, `feed.py`). Routes handle request parsing and JSON responses, but contain no business logic themselves — every route immediately delegates to a function in `services/`.
-- `services/` — Where all business logic and (per the README) all five bugs live:
+- `services/` — Where all business logic lives:
   - `streak_service.py` — Tracks and updates a user's consecutive-day listening streak.
   - `feed_service.py` — Builds the "friends listening now" / activity feed.
   - `search_service.py` — Handles song search.
@@ -32,7 +31,8 @@ I used AI assistance throughout this project primarily for navigation and debugg
 2. Looks up the `Song` and the rating `User` by ID.
 3. Checks for an existing `Rating` row for that user/song pair (there's a unique constraint on `user_id` + `song_id`, so a user can only have one rating per song — rating again updates it rather than creating a duplicate).
 4. Commits the rating.
-5. (After my fix) Notifies the song's original sharer, unless the sharer is the same person who just rated it.
+
+The `notification_service` module is responsible for notifying users when their shared songs are interacted with by others. The working pattern is visible in `add_to_playlist()`: after committing the playlist change, it checks whether the person taking the action is different from the song's original sharer, and if so, calls `create_notification()`. Since rating a song has the same sharer-vs-actor relationship available, I'd expect `rate_song()` to follow the identical pattern.
 
 There is no separate "ratings service" — rating logic and notification logic both live in `notification_service.py`, which was a little unexpected at first, since I initially assumed rating logic would live in its own file given how cleanly the other services are split by resource.
 
