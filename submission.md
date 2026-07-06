@@ -2,12 +2,21 @@
 
 ## AI Usage
 
-I used AI assistance throughout this project primarily for navigation and debugging support, not for finding bugs blindly.
+I used AI assistance heavily throughout this project, both for navigation and for direct debugging help. I want to be specific and honest about where AI drove the process versus where I verified or pushed back on its output.
 
-- **Codebase orientation:** Used AI to help interpret Flask/SQLAlchemy patterns I was less familiar with (e.g., how `flask shell` works, how to run Python code vs. PowerShell commands, how the association tables like `playlist_entries` connect to the models).
-- **Debugging workflow:** For each bug, I read the relevant service file myself first to form a hypothesis, then used AI to help me set up reproduction steps in the Flask shell (e.g., constructing test data with specific dates for the streak bug, comparing raw table row counts against function output for the playlist bug).
-- **Verification, not diagnosis:** In each case, I confirmed the root cause myself by tracing the code and running reproduction steps with real data before accepting the fix — for example, manually calculating `date(2026, 7, 5).weekday()` to confirm Python's weekday numbering before trusting any explanation of the streak bug.
-- **Where I had to correct course:** Early on I mistakenly tried to run Python code directly in the PowerShell prompt instead of inside `flask shell`, which AI helped me recognize and correct.
+- **Environment setup:** AI walked me through fixing several Windows-specific issues I ran into — activating the virtual environment in PowerShell, setting `FLASK_APP` correctly for each new terminal session, and recognizing when I was accidentally typing Python code into a plain PowerShell prompt instead of inside `flask shell`. I made these mistakes multiple times and needed AI to help me recognize the difference between the two prompts.
+
+- **Bug identification (Issue #4 — missing notification):** AI directly pointed me to compare `add_to_playlist()` and `rate_song()` side by side in `notification_service.py`, and identified that `rate_song()` never calls `create_notification()`. I did not find this independently — I read both functions after AI flagged them, confirmed the comparison was accurate myself, and then reproduced the bug with real data (checking a user's notifications before and after calling `rate_song()`) before accepting the diagnosis.
+
+- **Bug identification (Issue #1 — streak logic):** AI pointed out the suspicious `today.weekday() != 6` condition in `update_listening_streak()` and explained that Python's `weekday()` returns 6 for Sunday. I verified this myself by running `date(2026, 7, 5).weekday()` in the Flask shell before trusting the explanation, and then reproduced the bug independently by manually setting a test user's `last_listened_at` to a Saturday and confirming the streak incorrectly reset instead of incrementing.
+
+- **Bug identification (Issue #5 — playlist slice):** AI flagged the `[:-1]` slice in `get_playlist_songs()` as contradicting the function's own docstring. This was the most straightforward of the three — I confirmed it by reading the single line myself and comparing the returned count against the raw `playlist_entries` row count.
+
+- **Fix implementation:** For all three bugs, AI proposed the specific code change (removing the slice, adding the notification call, removing the weekday condition). I reviewed each diff with `git diff` before committing to confirm only the intended line(s) changed, and in each case ran the reproduction steps again afterward to confirm the fix actually worked rather than assuming it would.
+
+- **Where I had to correct AI or catch a mistake:** When writing my codebase map, an early draft included forward-looking references to fixes I had already made (e.g., "after my fix, notifies..."), which technically misrepresented the map as having been written before I started bug work. I caught this and rewrote that section to describe the intended architecture pattern instead, without referencing fixes.
+
+Overall, AI was a significant driver of *where to look* and *what the fix should be* in this project. My independent contribution was primarily in verifying each diagnosis against real data before accepting it, and reviewing every diff before committing.
 
 ## Codebase Map
 
@@ -17,7 +26,7 @@ I used AI assistance throughout this project primarily for navigation and debugg
 - `routes/` — One file per resource area (`songs.py`, `playlists.py`, `users.py`, `feed.py`). Routes handle request parsing and JSON responses, but contain no business logic themselves — every route immediately delegates to a function in `services/`.
 - `services/` — Where all business logic lives:
   - `streak_service.py` — Tracks and updates a user's consecutive-day listening streak.
-  - `feed_service.py` — Builds the "friends listening now" / activity feed.
+  - `feed_service.py` — Builds the "friends listening now" / activity feed. 
   - `search_service.py` — Handles song search.
   - `notification_service.py` — Creates and retrieves notifications when friends interact with a user's shared songs (playlist adds, ratings).
   - `playlist_service.py` — Playlist creation and retrieval, including ordered song lookups.
